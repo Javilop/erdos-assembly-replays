@@ -46,6 +46,7 @@ Logs from every step are uploaded as the run's artifacts.
 - A Lean check establishes only the formal statement it is given. Here that is the formal-conjectures statement of each problem.
 - We claim no priority and no new mathematics, and we have not peer-reviewed the proofs.
 - `leanchecker` runs without `--fresh`: it replays the proof modules, but not Mathlib or the formal-conjectures library.
+- For #145, `leanchecker` on `Solution` (which imports all of Mathlib) crashed with a segmentation fault in one run. `p145/pin.env` therefore sets `LEANCHECKER_CRASH_OK=1`: a crash of the tool is logged as a NOTE, while a kernel rejection would still fail the job. The log lists the modules actually replayed.
 - For #145, #324, #885 and #886, the directory `OAI/` in the cited repository is its authors' copy of OpenAI's Lean release (openai/math). It is built from source and covered by the axiom reports. `leanchecker` replays only the authors' own modules and `Solution`. OpenAI's results there are kernel-checked but unrefereed.
 
 ## Licence

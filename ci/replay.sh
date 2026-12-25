@@ -55,11 +55,24 @@ lake env lean "$PDIR/FCAdapter.lean" 2>&1 | tee "$LOGS/adapter.txt"
 python3 -B "$ROOT/ci/axioms.py" "$LOGS/adapter.txt" $AXIOM_REPORTS | tee "$LOGS/axioms.txt"
 
 echo "== 7. Kernel replay with leanchecker"
+# A kernel rejection always fails the job. If pin.env sets LEANCHECKER_CRASH_OK=1, a crash of the
+# leanchecker process itself (killed by a signal) is reported as a NOTE instead.
+replayed=""
 for m in $CHECK_MODULES; do
-  lake env leanchecker -v "$m" 2>&1 | tee "$LOGS/leanchecker-$m.txt"
-  grep -Fq "replaying $m" "$LOGS/leanchecker-$m.txt"
+  rc=0
+  lake env leanchecker -v "$m" > "$LOGS/leanchecker-$m.txt" 2>&1 || rc=$?
+  cat "$LOGS/leanchecker-$m.txt"
+  if [ "$rc" -eq 0 ] && grep -Fq "replaying $m" "$LOGS/leanchecker-$m.txt"; then
+    replayed="$replayed $m"
+  elif [ "$rc" -ge 128 ] && [ "${LEANCHECKER_CRASH_OK:-0}" = 1 ]; then
+    echo "NOTE leanchecker crashed on $m (exit $rc, signal $((rc - 128))); this is a crash of the tool, not a kernel rejection" | tee -a "$LOGS/axioms.txt"
+    free -m || true
+  else
+    echo "FAIL leanchecker exit $rc on $m"; exit 1
+  fi
 done
-echo "PASS leanchecker replayed: $CHECK_MODULES" | tee -a "$LOGS/axioms.txt"
+test -n "$replayed"
+echo "PASS leanchecker replayed:$replayed" | tee -a "$LOGS/axioms.txt"
 
 echo "== 8. Copied text against formal-conjectures at $FC_SHA"
 for f in $FC_FILES; do

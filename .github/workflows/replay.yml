@@ -1,0 +1,28 @@
+name: Rebuild cited Lean proofs
+'on':
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    name: Erdős ${{ matrix.problem }} (rebuild, axioms, leanchecker, formal-conjectures statement)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        problem: ['640', '642', '996', '104']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Rebuild and check
+        run: bash ci/replay.sh p${{ matrix.problem }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: logs-${{ matrix.problem }}
+          path: logs/
+          if-no-files-found: warn

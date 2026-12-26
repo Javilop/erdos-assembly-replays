@@ -79,10 +79,12 @@ python3 -B "$ROOT/ci/axioms.py" "$LOGS/adapter.txt" $AXIOM_REPORTS | tee "$LOGS/
 echo "== 7. Kernel replay with leanchecker"
 # A kernel rejection always fails the job. If pin.env sets LEANCHECKER_CRASH_OK=1, a crash of the
 # leanchecker process itself (killed by a signal) is reported as a NOTE instead.
+# leanchecker replays every module whose name starts with the name it is given.
 # An entry "X.*" stands for every built module strictly below X. Modules are replayed one per
 # process, LEANCHECKER_JOBS (default 1) processes at a time: a single leanchecker given many modules
 # replays them all in parallel, which ran out of memory on the runner for the 53 modules of #713 (i).
 modules=""
+set -f  # "X.*" is not a file pattern here
 for m in $CHECK_MODULES; do
   case "$m" in
     *.\*)
@@ -93,6 +95,7 @@ for m in $CHECK_MODULES; do
     *) modules="$modules $m" ;;
   esac
 done
+set +f
 echo "replaying $(echo $modules | wc -w) module(s), ${LEANCHECKER_JOBS:-1} at a time"
 : > "$LOGS/leanchecker-exit.txt"
 printf '%s\n' $modules | xargs -P "${LEANCHECKER_JOBS:-1}" -I{} bash -c \

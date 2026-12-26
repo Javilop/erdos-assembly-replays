@@ -1,0 +1,1 @@
+Erdos99Lean/CertK47.lean:66:on a Bool, with the recursion and heartbeat limits lifted; no `native_decide`.

@@ -1,0 +1,116 @@
+name: Rebuild cited Lean proof of Erdős 99 (one Lake build over a chain of jobs)
+# HAClinton/erdos99-lean needs more than one job's six hours on 4 CPUs, and far more than 16 GB of
+# memory with several files at a time. Each job adds a swap file, runs `lake build` until its time
+# budget (BUILD_MINUTES in p99/pin.env) runs out, and passes the files built so far to the next job
+# as an artifact (ci/replay-chain.sh). The last job must finish the build without error; it then
+# checks the statement against formal-conjectures and the axioms.
+'on':
+  push:
+    branches: [main]
+    paths:
+      - 'p99/**'
+      - 'ci/replay-chain.sh'
+      - '.github/workflows/replay-99.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: replay-99
+  cancel-in-progress: false
+jobs:
+  prepare:
+    name: Erdős 99 / source checks, statement check, build (1 of 4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: bash ci/replay-chain.sh p99 prepare
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: p99-build-1
+          path: ${{ runner.temp }}/carry/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: logs-99-prepare
+          path: logs/
+          if-no-files-found: warn
+  build2:
+    name: Erdős 99 / build (2 of 4)
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: p99-build-1
+          path: ${{ runner.temp }}/prev
+      - run: bash ci/replay-chain.sh p99 build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: p99-build-2
+          path: ${{ runner.temp }}/carry/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: logs-99-build2
+          path: logs/
+          if-no-files-found: warn
+  build3:
+    name: Erdős 99 / build (3 of 4)
+    needs: build2
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: p99-build-2
+          path: ${{ runner.temp }}/prev
+      - run: bash ci/replay-chain.sh p99 build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: p99-build-3
+          path: ${{ runner.temp }}/carry/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: logs-99-build3
+          path: logs/
+          if-no-files-found: warn
+  final:
+    name: Erdős 99 / finish the build, statement adapter, axioms, leanchecker, formal-conjectures text (4 of 4)
+    needs: build3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: p99-build-3
+          path: ${{ runner.temp }}/prev
+      - run: bash ci/replay-chain.sh p99 final
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: logs-99-final
+          path: logs/
+          if-no-files-found: warn

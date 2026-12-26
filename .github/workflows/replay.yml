@@ -9,11 +9,11 @@ jobs:
   replay:
     name: Erdős ${{ matrix.problem }} (rebuild, axioms, leanchecker, formal-conjectures statement)
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
-        problem: ['640', '642', '996', '104', '145', '324', '885', '886']
+        problem: ['640', '642', '996', '104', '145', '324', '885', '886', '713ii', '713i', '602', '736']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

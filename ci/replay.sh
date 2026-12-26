@@ -20,9 +20,31 @@ test "$(git -C "$SRC" rev-parse HEAD)" = "$SRC_SHA"
 cd "$SRC/$SRC_SUBDIR"
 {
   echo "source $SRC_REPO at $SRC_SHA, directory $SRC_SUBDIR"
-  sha256sum lean-toolchain lakefile.toml lake-manifest.json $SORRY_SCAN
+  sha256sum lean-toolchain lakefile.toml lake-manifest.json
 } | tee "$LOGS/source.txt"
 test "$(tr -d '[:space:]' < lean-toolchain)" = "leanprover/lean4:v$LEAN_VERSION"
+# Optional: proof files that live in a second repository (a submission that is compiled inside a
+# formal-conjectures checkout). Each line of pNNN/added.txt is "<sha256> <path in ADD_REPO> <destination>".
+# Files are fetched by the full commit SHA ADD_SHA and must match the pinned SHA-256.
+if [ -n "${ADD_REPO:-}" ]; then
+  echo "== 1b. Files from $ADD_REPO at $ADD_SHA (SHA-256 pinned in $P/added.txt)"
+  while read -r sum from dest; do
+    for x in "$from" "$dest"; do
+      [[ "$x" =~ ^[A-Za-z0-9_][A-Za-z0-9_./-]*$ && "$x" != *..* ]] || { echo "FAIL bad path in added.txt: $x"; exit 1; }
+    done
+    mkdir -p "$(dirname "$dest")"
+    curl --fail --location --silent --show-error --retry 5 -o "$dest" \
+      "https://raw.githubusercontent.com/$ADD_REPO/$ADD_SHA/$from"
+    echo "$sum  $dest" | sha256sum --check --strict
+    echo "$dest <- $ADD_REPO at $ADD_SHA: $from"
+  done < "$PDIR/added.txt" | tee "$LOGS/added.txt"
+fi
+# Optional: a library declaration appended to the lakefile, as the cited project's own checker does.
+if [ -n "${LAKEFILE_APPEND:-}" ]; then
+  printf '\n%s\n' "$LAKEFILE_APPEND" >> lakefile.toml
+  { echo "appended to lakefile.toml:"; echo "$LAKEFILE_APPEND"; } | tee -a "$LOGS/source.txt"
+fi
+sha256sum $SORRY_SCAN | tee -a "$LOGS/source.txt"
 
 echo "== 2. Official Lean release v$LEAN_VERSION (checksum pinned)"
 bash "$ROOT/ci/install-lean.sh" "$LEAN_VERSION" "$LEAN_SHA256"
@@ -74,6 +96,10 @@ done
 test -n "$replayed"
 echo "PASS leanchecker replayed:$replayed" | tee -a "$LOGS/axioms.txt"
 
+if [ -z "${FC_FILES:-}" ]; then
+  echo "== 8. NOTE formal-conjectures has no file for this problem: $P/FCAdapter.lean records the statement checked" \
+    | tee "$LOGS/fc-text.txt"
+else
 echo "== 8. Copied text against formal-conjectures at $FC_SHA"
 for f in $FC_FILES; do
   curl --fail --location --silent --show-error --retry 5 -o "$LOGS/fc/$(basename "$f")" \
@@ -85,5 +111,6 @@ for f in ${FC_PACKAGE_SAME:-}; do
   cmp ".lake/packages/formal_conjectures/$f" "$LOGS/fc/$(basename "$f")"
   echo "PASS the built formal_conjectures package has the same $f as FC at $FC_SHA" | tee -a "$LOGS/fc-text.txt"
 done
+fi
 
 echo "ALL CHECKS PASSED for $P ($SRC_REPO at $SRC_SHA)" | tee "$LOGS/summary.txt"

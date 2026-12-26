@@ -1,0 +1,1 @@
+a1dbaf40f0f2bada1a697764766e4e6224712d6fe435be1129a881a75b6658c1 proofs/Erdos602.erdos_602.lean OMAProof/Erdos602.lean

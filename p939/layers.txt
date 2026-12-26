@@ -1,0 +1,14 @@
+# Source roots of dumbjack/erdos-939-lean and the options its README gives for each layer.
+layers/r6/src
+layers/r21/src -DrelaxedAutoImplicit=false
+layers/r23/src -DrelaxedAutoImplicit=false
+layers/r24/src -DrelaxedAutoImplicit=false
+layers/r27/src -DrelaxedAutoImplicit=false
+layers/r28_mask50/src -DrelaxedAutoImplicit=false
+layers/r29/src -DrelaxedAutoImplicit=false
+layers/r30/sieve/src -DrelaxedAutoImplicit=false
+layers/r30/analytic/src -DrelaxedAutoImplicit=false
+layers/r30/closure/src -DrelaxedAutoImplicit=false
+layers/r31/sieve/src -DrelaxedAutoImplicit=false
+layers/r31/analytic/src -DrelaxedAutoImplicit=false
+layers/r31/closure/src -DrelaxedAutoImplicit=false

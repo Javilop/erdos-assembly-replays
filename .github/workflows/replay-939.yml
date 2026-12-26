@@ -1,0 +1,201 @@
+name: Rebuild cited Lean proof of Erdős 939 (split over several jobs)
+# The 3,227 modules of dumbjack/erdos-939-lean take more than one job's six hours, so they are
+# built by height in the import graph (ci/layers.py), and passed between jobs as artifacts.
+'on':
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prepare:
+    name: Erdős 939 / source checks, modules of heights 0-8
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: bash ci/replay-layers.sh p939 prepare
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: p939-obj-h0-8
+          path: ${{ runner.temp }}/new/
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: logs-939-prepare
+          path: logs/
+          if-no-files-found: warn
+  oai:
+    name: Erdős 939 / OAI library (openai/math)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: bash ci/replay-layers.sh p939 oai
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: p939-oai
+          path: ${{ runner.temp }}/new/
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: logs-939-oai
+          path: logs/
+          if-no-files-found: warn
+  h9:
+    name: Erdős 939 / height 9, shard ${{ matrix.shard }}
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: p939-obj-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/prev
+      - run: bash ci/replay-layers.sh p939 height 9 ${{ matrix.shard }} 4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: p939-obj-h9-${{ matrix.shard }}
+          path: ${{ runner.temp }}/new/
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: logs-939-h9-${{ matrix.shard }}
+          path: logs/
+          if-no-files-found: warn
+  h10:
+    name: Erdős 939 / height 10, shard ${{ matrix.shard }}
+    needs: h9
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: p939-obj-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/prev
+      - run: bash ci/replay-layers.sh p939 height 10 ${{ matrix.shard }} 4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: p939-obj-h10-${{ matrix.shard }}
+          path: ${{ runner.temp }}/new/
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: logs-939-h10-${{ matrix.shard }}
+          path: logs/
+          if-no-files-found: warn
+  h11:
+    name: Erdős 939 / height 11, shard ${{ matrix.shard }}
+    needs: h10
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: p939-obj-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/prev
+      - run: bash ci/replay-layers.sh p939 height 11 ${{ matrix.shard }} 4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: p939-obj-h11-${{ matrix.shard }}
+          path: ${{ runner.temp }}/new/
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: logs-939-h11-${{ matrix.shard }}
+          path: logs/
+          if-no-files-found: warn
+  h12:
+    name: Erdős 939 / height 12, shard ${{ matrix.shard }}
+    needs: h11
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: p939-obj-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/prev
+      - run: bash ci/replay-layers.sh p939 height 12 ${{ matrix.shard }} 4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: p939-obj-h12-${{ matrix.shard }}
+          path: ${{ runner.temp }}/new/
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: logs-939-h12-${{ matrix.shard }}
+          path: logs/
+          if-no-files-found: warn
+  final:
+    name: Erdős 939 / top modules, axioms, leanchecker, formal-conjectures statement
+    needs: [h12, oai]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: p939-obj-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/prev
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: p939-oai
+          path: ${{ runner.temp }}/oai
+      - run: bash ci/replay-layers.sh p939 final
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: logs-939-final
+          path: logs/
+          if-no-files-found: warn

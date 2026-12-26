@@ -79,10 +79,28 @@ python3 -B "$ROOT/ci/axioms.py" "$LOGS/adapter.txt" $AXIOM_REPORTS | tee "$LOGS/
 echo "== 7. Kernel replay with leanchecker"
 # A kernel rejection always fails the job. If pin.env sets LEANCHECKER_CRASH_OK=1, a crash of the
 # leanchecker process itself (killed by a signal) is reported as a NOTE instead.
-replayed=""
+# An entry "X.*" stands for every built module strictly below X. Modules are replayed one per
+# process, LEANCHECKER_JOBS (default 1) processes at a time: a single leanchecker given many modules
+# replays them all in parallel, which ran out of memory on the runner for the 53 modules of #713 (i).
+modules=""
 for m in $CHECK_MODULES; do
-  rc=0
-  lake env leanchecker -v "$m" > "$LOGS/leanchecker-$m.txt" 2>&1 || rc=$?
+  case "$m" in
+    *.\*)
+      d=".lake/build/lib/lean/$(echo "${m%.\*}" | tr . /)"
+      test -d "$d"
+      modules="$modules $(cd .lake/build/lib/lean && find "${d#.lake/build/lib/lean/}" -name '*.olean' \
+        | sed 's/\.olean$//' | tr / . | sort | tr '\n' ' ')" ;;
+    *) modules="$modules $m" ;;
+  esac
+done
+echo "replaying $(echo $modules | wc -w) module(s), ${LEANCHECKER_JOBS:-1} at a time"
+: > "$LOGS/leanchecker-exit.txt"
+printf '%s\n' $modules | xargs -P "${LEANCHECKER_JOBS:-1}" -I{} bash -c \
+  'rc=0; lake env leanchecker -v "$1" > "$2/leanchecker-$1.txt" 2>&1 || rc=$?; echo "$1 $rc" >> "$2/leanchecker-exit.txt"' \
+  _ {} "$LOGS"
+replayed=""
+for m in $modules; do
+  rc="$(awk -v m="$m" '$1 == m { print $2 }' "$LOGS/leanchecker-exit.txt")"
   cat "$LOGS/leanchecker-$m.txt"
   if [ "$rc" -eq 0 ] && grep -Fq "replaying $m" "$LOGS/leanchecker-$m.txt"; then
     replayed="$replayed $m"

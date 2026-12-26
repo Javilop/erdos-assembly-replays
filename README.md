@@ -20,6 +20,7 @@ We do it again so that anyone can inspect the run log.
 | [#713](https://www.erdosproblems.com/713) (i) | formal-conjectures `erdos_713.parts.i` disproved | **GPT-6.2 Astra** in **Epoch AI**'s FrontierMath Erdős run; the result is also proved by Kang, Wang and Zhao (arXiv:2612.24129) | [epoch-research/LeanOpenProblems-results@bc034f9](https://github.com/epoch-research/LeanOpenProblems-results/tree/bc034f995df7176a1a44199f665f936b18ea0d17/runs/bloom68-gpt62astra-attempts/b68p-ep-15-0vcsy2xiawohuzth/Erdos713.erdos_713.parts.i), `Erdos713.erdos_713.parts.i.disproof`, compiled in [formal-conjectures@f5f23b4](https://github.com/google-deepmind/formal-conjectures/tree/f5f23b44304be14f7caf502e4fecb7beecdcfa73) | Lean 4.33.1 |
 | [#602](https://www.erdosproblems.com/602) | proved (such families have Property B) | **Cameron-Lyons, fyremael and PetrouilFan** (Open Math Agents PR #43816, AI-generated); mathematics also in León, arXiv:2612.39222 | [lefttosolve2/open-math-agents@2286175](https://github.com/lefttosolve2/open-math-agents/blob/22861750a4856661bf68124dc18ff82b389774df/proofs/Erdos602.erdos_602.lean), `OMA.solution`, compiled in [formal-conjectures@9097e2f](https://github.com/google-deepmind/formal-conjectures/tree/9097e2f90e66d2f6244209cb1c07f7120d17ec53) | Lean 4.33.1 |
 | [#736](https://www.erdosproblems.com/736) | disproved (a ZFC graph of chromatic number ℵ₁ whose finite subgraphs only occur in graphs of chromatic number ≤ 𝔠) | **Will Howe, Grant Huffman, Jensen Kohlmeyer and Liam Kruer** (Hexagon 2611.00746v1; host graph after **Chris Lambie-Hanson**, 2020) | [Ghuffy1/erdos736-jsp@c2a7fb2](https://github.com/Ghuffy1/erdos736-jsp/tree/c2a7fb2c83618b55492e158ed31ffb3bbcd25c59), `Erdos736.erdos_736` | Lean 4.34.0 |
+| [#939](https://www.erdosproblems.com/939) | formal-conjectures `erdos_939` disproved (at r = 4 no two coprime 4-full numbers have a 4-full sum) | **Hong Haomiao** (dumbjack; human-directed project, AI-generated Lean proofs), on **OpenAI**'s Corollary 7.3 (*Beal's conjecture and primes of order three*) | [dumbjack/erdos-939-lean@359fe90](https://github.com/dumbjack/erdos-939-lean/tree/359fe90c59148c198a34e395c2890e650dddb26c), `JSP000780.R31Closure.not_forall_erdos939_nonempty`, with OAI from [openai/math@d8a83e9](https://github.com/openai/math/tree/d8a83e95f2784780115951f4e26343f0de305676) | Lean 4.34.1 |
 
 ## What each CI job does
 
@@ -40,12 +41,18 @@ The job for problem N is `bash ci/replay.sh pN`. Its settings are in `pN/pin.env
    - It then proves that statement, or its negation, directly from the cited theorem. The proof is a single term, so the copied definitions must agree with the cited ones definitionally.
    - formal-conjectures has no file for #736. `p736/FCAdapter.lean` writes out the statement checked, from the problem text, and step 8 is skipped.
    - `#print axioms` must report only `propext`, `Classical.choice` and `Quot.sound` (`ci/axioms.py`).
-7. **Kernel replay.** `leanchecker` replays the proof modules into the kernel.
+7. **Kernel replay.** `leanchecker` replays the proof modules into the kernel, one module per process (`X.*` in `CHECK_MODULES` stands for every built module below `X`; `LEANCHECKER_JOBS` processes run at once).
 8. **Copied text.**
    - CI downloads the formal-conjectures files by that commit and checks that the copied blocks are verbatim, up to whitespace (`ci/fc_text.py`).
    - For #104, the cited project builds against formal-conjectures `9097e2f` itself, so `OMA.solution` has the catalogue type by construction. CI also checks that its `104.lean` is byte-identical to the one at `dcd11450`.
 
 Logs from every step are uploaded as the run's artifacts.
+
+**#939 is different.** Its 3,227 modules are spread over 13 source roots and have no Lake project. The authors' build took 5.2 hours on an 8-CPU Colab machine, and a job here may run for at most 6 hours on 4 CPUs. It has its own workflow, `.github/workflows/replay-939.yml`, which runs `ci/replay-layers.sh` in several jobs:
+- `prepare` checks the source against the authors' `SHA256SUMS.txt` and scans it for `sorry`, `admit` and `axiom` (only one comment line matches, listed in `p939/sorry-scan-expected.txt`);
+- `oai` builds the 923 OAI modules needed (sparse checkout of openai/math by full SHA) with Lake, from the authors' declarative `oai_deps/lakefile.toml` and manifest;
+- `ci/layers.py` compiles the modules with plain `lean`, using the options in `p939/layers.txt`. Each module goes by its height in the import graph (heights 0–8 in `prepare`, then heights 9, 10, 11 and 12 in four shards each, the rest in `final`). Compiled modules pass from job to job as artifacts. Time and peak memory are logged for each module;
+- `final` compiles the 99 top modules, including the 28 that import Mathlib or OAI. It then runs steps 6 to 8 as above. The two formal-conjectures support files the authors copied (`Nat.Full`, `Finset.Coprime`) must be byte-identical to formal-conjectures at `dcd11450`.
 
 ## Scope and limits
 
@@ -53,8 +60,9 @@ Logs from every step are uploaded as the run's artifacts.
 - We claim no priority and no new mathematics, and we have not peer-reviewed the proofs.
 - `leanchecker` runs without `--fresh`: it replays the proof modules, but not Mathlib or the formal-conjectures library.
 - For #145, `leanchecker` on `Solution` (which imports all of Mathlib) crashed with a segmentation fault in one run. `p145/pin.env` therefore sets `LEANCHECKER_CRASH_OK=1`: a crash of the tool is logged as a NOTE, while a kernel rejection would still fail the job. The log lists the modules actually replayed.
-- For #713 (ii), `leanchecker` replays every module of the project's three libraries (`Exact`, `PrimeNumberTheoremAnd`, `Audit`). The authors' README calls the work a private research draft whose 54-page exposition has not been audited line by line.
+- For #713 (ii), `leanchecker` replays every module of the project's three libraries (`Exact`, `PrimeNumberTheoremAnd`, `Audit`). Given all of `Exact` at once it crashed with a segmentation fault in one run, so `p713ii/pin.env` also sets `LEANCHECKER_CRASH_OK=1`. The authors' README calls the work a private research draft whose 54-page exposition has not been audited line by line.
 - For #713 (i), `Submission/Spec.lean` is Epoch's challenge file. It restates `erdos_713.parts.i` with the body `sorry` before the disproof, so it is left out of the scan; the axiom report shows that the disproof does not use it.
+- For #939, `leanchecker` replays the top modules and the roots of the sieves (`p939/pin.env`). The other generated sieve modules are compiled and covered by the axiom reports, but not replayed. The single `unsafe` in the sources is in formal-conjectures' own `Nat.Full` file (a `dsimproc`).
 - For #145, #324, #885 and #886, the directory `OAI/` in the cited repository is its authors' copy of OpenAI's Lean release (openai/math). It is built from source and covered by the axiom reports. `leanchecker` replays only the authors' own modules and `Solution`. OpenAI's results there are kernel-checked but unrefereed.
 
 ## Licence

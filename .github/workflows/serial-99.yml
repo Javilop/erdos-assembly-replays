@@ -1,0 +1,134 @@
+name: Erdős 99 serial rebuild and memory log
+'on':
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: erdos99-serial
+  cancel-in-progress: false
+
+jobs:
+  serial1:
+    name: Erdős 99 / single compiler / 1 of 4
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: build
+        env:
+          SERIAL99_HOSTED: ${{ runner.environment }}
+        run: bash ci/serial99.sh hosted 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: serial99-state-1
+          path: ${{ runner.temp }}/carry/
+          overwrite: true
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: serial99-logs-1
+          path: logs/
+          overwrite: true
+          if-no-files-found: warn
+  serial2:
+    name: Erdős 99 / single compiler / 2 of 4
+    needs: serial1
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: serial99-state-1
+          path: ${{ runner.temp }}/prev
+      - id: build
+        env:
+          SERIAL99_HOSTED: ${{ runner.environment }}
+          SERIAL99_PREVIOUS: ${{ needs.serial1.outputs.digest }}
+        run: bash ci/serial99.sh hosted 2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: serial99-state-2
+          path: ${{ runner.temp }}/carry/
+          overwrite: true
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: serial99-logs-2
+          path: logs/
+          overwrite: true
+          if-no-files-found: warn
+  serial3:
+    name: Erdős 99 / single compiler / 3 of 4
+    needs: serial2
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: serial99-state-2
+          path: ${{ runner.temp }}/prev
+      - id: build
+        env:
+          SERIAL99_HOSTED: ${{ runner.environment }}
+          SERIAL99_PREVIOUS: ${{ needs.serial2.outputs.digest }}
+        run: bash ci/serial99.sh hosted 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: serial99-state-3
+          path: ${{ runner.temp }}/carry/
+          overwrite: true
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: serial99-logs-3
+          path: logs/
+          overwrite: true
+          if-no-files-found: warn
+  serial4:
+    name: Erdős 99 / single compiler / 4 of 4
+    needs: serial3
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: serial99-state-3
+          path: ${{ runner.temp }}/prev
+      - id: build
+        env:
+          SERIAL99_HOSTED: ${{ runner.environment }}
+          SERIAL99_PREVIOUS: ${{ needs.serial3.outputs.digest }}
+        run: bash ci/serial99.sh hosted 4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: serial99-logs-4
+          path: logs/
+          overwrite: true
+          if-no-files-found: warn
